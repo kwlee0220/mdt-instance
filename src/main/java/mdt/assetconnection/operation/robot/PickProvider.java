@@ -25,6 +25,7 @@ import mdt.robot.client.RobotTwinClient;
 import mdt.robot.client.operation.MeasureObjectOffset;
 import mdt.robot.client.operation.MoveLinear;
 import mdt.robot.client.operation.Pick;
+import mdt.robot.client.operation.WaitUntilJointsStill;
 import mdt.robot.client.operation.StepResult;
 
 /**
@@ -59,7 +60,7 @@ import mdt.robot.client.operation.StepResult;
  * (xs:string, 기본 open/grasp); ObjectName (xs:string, 선택); TcpReference (xs:string, 기본 AS_REPORTED.
  * 펑션베이는 AS_REPORTED, Isaac Panda Hand는 PANDA_HAND_TCP); HoldTolerance (xs:double, m, 기본 0.01).</dd>
  * <dt>출력</dt><dd>GoalsReached, GraspAttempted (xs:boolean), FailedStage, FailureReason (xs:string), 모두 필수.
- * GoalsReached=true이면 두 문자열은 빈 값이다. 실패 단계는 OPEN/APPROACH/DESCEND/GRASP/MEASURE_GRIP/LIFT/
+ * GoalsReached=true이면 두 문자열은 빈 값이다. 실패 단계는 OPEN/APPROACH/DESCEND/GRASP/SETTLE/MEASURE_GRIP/LIFT/
  * MEASURE_HELD다. 선택 출력 HoldDriftM (xs:double, 들기 전후 물린 위치를 도구 좌표계에서 비교한 차이),
  * HeldOffset (SMC x/y/z, 들어 올린 뒤의 물린 위치, 기준 좌표계), Objects (SMC, 들어 올린 뒤 측정의 scene 물체)는
  * 두 측정을 모두 마쳤을 때만 갱신하며, 그렇지 않으면 이전 값이 남는다. Objects는 AAS idShort로 쓸 수 없는 물체
@@ -73,7 +74,7 @@ import mdt.robot.client.operation.StepResult;
 public class PickProvider extends RobotTwinOperationProvider {
 	private static final Logger s_logger = LoggerFactory.getLogger(PickProvider.class);
 	private static final Pick.Stage[] WITHOUT_MEASUREMENT = {
-		Pick.Stage.OPEN, Pick.Stage.APPROACH, Pick.Stage.DESCEND, Pick.Stage.GRASP, Pick.Stage.LIFT
+		Pick.Stage.OPEN, Pick.Stage.APPROACH, Pick.Stage.DESCEND, Pick.Stage.GRASP, Pick.Stage.SETTLE, Pick.Stage.LIFT
 	};
 
 	private final RobotTwinClient m_twin;
@@ -120,7 +121,8 @@ public class PickProvider extends RobotTwinOperationProvider {
 				new MoveLinear.Options(tolerance, speed(inputVarList, "ApproachVelocityScaling"), settleTimeout),
 				new MoveLinear.Options(tolerance, speed(inputVarList, "DescentVelocityScaling"), settleTimeout),
 				new MoveLinear.Options(tolerance, speed(inputVarList, "LiftVelocityScaling"), settleTimeout),
-				openTarget != null ? openTarget : "open", graspTarget != null ? graspTarget : "grasp");
+				openTarget != null ? openTarget : "open", graspTarget != null ? graspTarget : "grasp",
+				WaitUntilJointsStill.Options.DEFAULT);
 		Pick.HoldCheck holdCheck = objectName != null
 				? new Pick.HoldCheck(objectName, tcpReference, MeasureObjectOffset.Options.DEFAULT,
 									holdTolerance != null ? holdTolerance : Pick.HoldCheck.DEFAULT_TOLERANCE_M)

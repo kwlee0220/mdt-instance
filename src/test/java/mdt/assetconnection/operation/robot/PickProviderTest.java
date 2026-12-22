@@ -79,6 +79,10 @@ public class PickProviderTest {
 		server.on("GET", BATCH, request -> json(200, Map.of("values", Map.of(
 				"ee_pose", Map.of("quality", "OK", "received_at", Instant.now().toString(), "value", eeValue()),
 				"scene_objects", sceneEnvelope()))));
+		// 파지 뒤 SETTLE 단계가 읽는다. 멈춰 있는 팔(joint_state_map 모양)이다.
+		server.on("GET", "/variables/joint_states", request -> json(200, Map.of("quality", "OK",
+				"received_at", Instant.now().toString(), "value", Map.of("position", Map.of(
+						"panda_joint1", 0.0, "panda_joint5", 0.5, "panda_finger_joint1", 0.02)))));
 		server.start();
 		provider = new PickProvider(null, null, server.config(PickProvider.class));
 		inputs = new LinkedHashMap<>();
@@ -111,7 +115,7 @@ public class PickProviderTest {
 		assertEquals("", value("FailureReason"));
 		assertEquals("99", value("HoldDriftM"));
 		assertEquals("oldObject", objects().get(0).getIdShort());
-		assertTrue(server.requests.stream().noneMatch(r -> r.contains("/variables")));
+		assertTrue(server.requests.stream().noneMatch(r -> r.contains("/variables?")));
 	}
 
 	@Test
@@ -123,7 +127,7 @@ public class PickProviderTest {
 		assertEquals(0.25, m_commands.get(4).path("pose").path("position").path("z").asDouble(), 1e-6);
 		assertEquals("0.15", m_commands.get(4).path("velocity_scaling").asText());
 		assertEquals("true", value("GoalsReached"));
-		assertTrue(server.requests.stream().noneMatch(r -> r.contains("/variables")));
+		assertTrue(server.requests.stream().noneMatch(r -> r.contains("/variables?")));
 	}
 
 	@Test(timeout = 10000)
@@ -257,8 +261,8 @@ public class PickProviderTest {
 	public void interruptionAfterGraspNamesNextStageOfThisRun() {
 		var grasped = new StepResult<>(Pick.Stage.GRASP, new GripperCheck(true, true, null, null), Optional.empty(), null);
 		var steps = List.of(grasped);
-		assertTrue(PickProvider.describeStop(steps, null, false).context().contains("GRASP 완료 후 LIFT 진입 전"));
-		assertTrue(PickProvider.describeStop(steps, null, true).context().contains("GRASP 완료 후 MEASURE_GRIP 진입 전"));
+		assertTrue(PickProvider.describeStop(steps, null, false).context().contains("GRASP 완료 후 SETTLE 진입 전"));
+		assertTrue(PickProvider.describeStop(steps, null, true).context().contains("GRASP 완료 후 SETTLE 진입 전"));
 		var lifted = new StepResult<>(Pick.Stage.LIFT, new GripperCheck(true, false, null, null), Optional.empty(), null);
 		assertEquals("모든 단계 목표 확인 후 중단", PickProvider.describeStop(List.of(lifted), null, false).context());
 		assertNull(PickProvider.describeStop(List.of(lifted), null, false).failedStage());

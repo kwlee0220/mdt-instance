@@ -429,8 +429,8 @@ flowchart LR
 
 ```mermaid
 flowchart LR
-    O[OPEN] --> A[APPROACH] --> D[DESCEND] --> G[GRASP]
-    G --> Q{ObjectName 지정?}
+    O[OPEN] --> A[APPROACH] --> D[DESCEND] --> G[GRASP] --> S[SETTLE 팔 관절 정착 확인]
+    S --> Q{ObjectName 지정?}
     Q -->|예| M1[MEASURE_GRIP 상대 위치 측정]
     M1 --> L1[LIFT 들어 올리기]
     L1 --> M2[MEASURE_HELD 다시 측정하여 비교]
@@ -439,9 +439,9 @@ flowchart LR
     L2 --> R
 ```
 
-클라이언트 `Pick`을 동기로 실행한다. `GraspProvider`의 네 단계 뒤에 들어 올리기(LIFT)를 더한다. `ObjectName`을 지정하면 파지 직후와 들어 올린 뒤의 물체·도구 상대 위치를 측정해 물체가 도구와 함께 움직였는지도 확인한다.
+클라이언트 `Pick`을 동기로 실행한다. `GraspProvider`의 네 단계 뒤에 팔 관절 정착 확인(SETTLE)과 들어 올리기(LIFT)를 더한다. SETTLE은 `joint_states`의 팔 관절(손가락 제외)이 0.2초 동안 2 mrad 안에 머물 때까지 최대 3초 기다린다. 물체를 무는 동안 손목이 돌아가는데 그리퍼 판정은 그보다 먼저 서므로, 바로 들어 올리면 MoveIt이 계획 시작점과 현재 상태의 차이(허용 0.01 rad)로 실행을 거부할 수 있다. 3초 안에 멈추지 않으면 `FailedStage=SETTLE`로 끝나고 들어 올리지 않는다. `ObjectName`을 지정하면 파지 직후와 들어 올린 뒤의 물체·도구 상대 위치를 측정해 물체가 도구와 함께 움직였는지도 확인한다.
 
-두 측정 단계는 `ObjectName`이 있을 때만 실행한다. 없거나 빈 문자열이면 다섯 단계만 실행하며, 이때 `GoalsReached=true`는 다섯 단계의 목표를 확인했다는 뜻이다. 원하는 물체가 함께 들렸는지는 검사하지 않는다.
+두 측정 단계는 `ObjectName`이 있을 때만 실행한다. 없거나 빈 문자열이면 여섯 단계만 실행하며, 이때 `GoalsReached=true`는 여섯 단계의 목표를 확인했다는 뜻이다. 원하는 물체가 함께 들렸는지는 검사하지 않는다.
 
 여기서 상대 위치는 `MeasureObjectOffset`이 같은 일괄 조회 응답의 `ee_pose`와 `scene_objects`로 계산한 **물체 중심 - 도구 기준점**이다. 두 값을 각 측정의 도구 자세로 도구 좌표계에 옮겨 비교하므로, 물체가 그리퍼와 함께 올라오면 손목이 돌아도 거의 같고, 탁자에 남았거나 다른 물체를 물었으면 들어 올린 거리만큼 벌어진다. 그리퍼의 파지 판정에 장면 관측을 더해 원하는 물체가 함께 이동했는지 확인한다. 물체 형상은 쓰지 않으며, 놓기 직전까지 유지되는지나 미끄러진 원인은 판정하지 않는다.
 
@@ -470,7 +470,7 @@ flowchart LR
 |---|---|---|---|
 | `GoalsReached` | xs:boolean | 예 | 모든 단계의 목표와 (측정했다면) 유지 판정을 확인했는지 |
 | `GraspAttempted` | xs:boolean | 예 | GRASP 단계 실행에 진입했는지 |
-| `FailedStage` | xs:string | 예 | `OPEN`, `APPROACH`, `DESCEND`, `GRASP`, `MEASURE_GRIP`, `LIFT`, `MEASURE_HELD`. 성공하면 빈 문자열 |
+| `FailedStage` | xs:string | 예 | `OPEN`, `APPROACH`, `DESCEND`, `GRASP`, `SETTLE`, `MEASURE_GRIP`, `LIFT`, `MEASURE_HELD`. 성공하면 빈 문자열 |
 | `FailureReason` | xs:string | 예 | 목표 미확인 사유. 성공하면 빈 문자열 |
 | `HoldDriftM` | xs:double | 아니오 | 들기 전후 상대 위치를 도구 좌표계에서 비교한 차이의 크기, m |
 | `HoldVerdict` | xs:string | 아니오 | 유지 판정: `HELD`, `NOT_HELD`(놓침), `UNDETERMINED`(상승 부족·관측 미갱신으로 판정 불가), `NOT_CHECKED`(`ObjectName` 없음 또는 측정 전 단계 실패). 정상 반환할 때마다 갱신 |
